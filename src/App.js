@@ -6,6 +6,9 @@ import Error from "./components/Error";
 import Start from "./components/Start";
 import Question from "./components/Question";
 import NextQuestion from "./components/NextQuestion";
+import Progress from "./components/Progress";
+import Finish from "./components/Finish";
+import Timer from "./components/Timer";
 
 const initialState = {
   questions: [],
@@ -19,7 +22,7 @@ function reducer(state, action) {
   const question = state.questions[state.index];
   const points =
     action.payload === question?.correctOption
-      ? state.points + question.points
+      ? state.points + question?.points
       : state.points;
   switch (action.type) {
     // fetch questions
@@ -46,9 +49,29 @@ function reducer(state, action) {
       return { ...state, answer: action.payload, points };
 
     case "NEXT_QUESTION":
+      if (state.index + 1 === state.questions.length) {
+        return {
+          ...state,
+          status: "finished",
+        };
+      }
       return {
         ...state,
         index: state.index + 1,
+        answer: null,
+      };
+    case "FINISH":
+      return {
+        ...state,
+        status: "finished",
+      };
+    case "RESTART":
+      return {
+        ...initialState,
+        questions: state.questions, // keep the questions
+        status: "ready",
+        points: 0,
+        index: 0,
         answer: null,
       };
     default:
@@ -57,12 +80,13 @@ function reducer(state, action) {
 }
 
 function App() {
-  const [{ questions, status, index, answer }, dispatch] = useReducer(
+  const [{ questions, status, index, answer, points }, dispatch] = useReducer(
     reducer,
     initialState
   );
 
   const totalQuestions = questions.length;
+  const totlaPoints = questions.reduce((acc, cur) => acc + cur.points, 0);
 
   useEffect(() => {
     //fetch questions from json server
@@ -90,7 +114,15 @@ function App() {
         )}
         {status === "playing" && (
           <>
+            <Progress
+              index={index}
+              totalQuestions={totalQuestions}
+              totalPoints={totlaPoints}
+              answer={answer}
+              points={points}
+            />
             <Question question={questions[index]} dispatch={dispatch} answer={answer} />
+            <Timer duration={60} onTimeout={() => dispatch({ type: "FINISH" })} />
             <NextQuestion
               dispatch={dispatch}
               answer={answer}
@@ -98,6 +130,13 @@ function App() {
               index={index}
             />
           </>
+        )}
+        {status === "finished" && (
+          <Finish
+            points={points}
+            totalPoints={totlaPoints}
+            onPlayAgain={() => dispatch({ type: "RESTART" })}
+          />
         )}
       </Main>
     </div>
